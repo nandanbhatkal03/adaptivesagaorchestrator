@@ -1,0 +1,197 @@
+{
+  "rabbit_version": "4.4.2",
+  "vhosts": [
+    {
+      "name": "/"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "saga.commands",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "saga.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "saga.dlx",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "order.commands",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "saga.dlx",
+        "x-dead-letter-routing-key": "order.commands.dlq",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-delivery-limit": 5
+      }
+    },
+    {
+      "name": "order.commands.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "inventory.commands",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "saga.dlx",
+        "x-dead-letter-routing-key": "inventory.commands.dlq",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-delivery-limit": 5
+      }
+    },
+    {
+      "name": "inventory.commands.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "payment.commands",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "saga.dlx",
+        "x-dead-letter-routing-key": "payment.commands.dlq",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-delivery-limit": 5
+      }
+    },
+    {
+      "name": "payment.commands.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "orchestrator.replies",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "saga.dlx",
+        "x-dead-letter-routing-key": "orchestrator.replies.dlq",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-delivery-limit": 5
+      }
+    },
+    {
+      "name": "orchestrator.replies.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "saga.commands",
+      "vhost": "/",
+      "destination": "order.commands",
+      "destination_type": "queue",
+      "routing_key": "order.command",
+      "arguments": {}
+    },
+    {
+      "source": "saga.dlx",
+      "vhost": "/",
+      "destination": "order.commands.dlq",
+      "destination_type": "queue",
+      "routing_key": "order.commands.dlq",
+      "arguments": {}
+    },
+    {
+      "source": "saga.commands",
+      "vhost": "/",
+      "destination": "inventory.commands",
+      "destination_type": "queue",
+      "routing_key": "inventory.command",
+      "arguments": {}
+    },
+    {
+      "source": "saga.dlx",
+      "vhost": "/",
+      "destination": "inventory.commands.dlq",
+      "destination_type": "queue",
+      "routing_key": "inventory.commands.dlq",
+      "arguments": {}
+    },
+    {
+      "source": "saga.commands",
+      "vhost": "/",
+      "destination": "payment.commands",
+      "destination_type": "queue",
+      "routing_key": "payment.command",
+      "arguments": {}
+    },
+    {
+      "source": "saga.dlx",
+      "vhost": "/",
+      "destination": "payment.commands.dlq",
+      "destination_type": "queue",
+      "routing_key": "payment.commands.dlq",
+      "arguments": {}
+    },
+    {
+      "source": "saga.events",
+      "vhost": "/",
+      "destination": "orchestrator.replies",
+      "destination_type": "queue",
+      "routing_key": "reply.*",
+      "arguments": {}
+    },
+    {
+      "source": "saga.dlx",
+      "vhost": "/",
+      "destination": "orchestrator.replies.dlq",
+      "destination_type": "queue",
+      "routing_key": "orchestrator.replies.dlq",
+      "arguments": {}
+    }
+  ]
+}
