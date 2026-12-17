@@ -1,0 +1,53 @@
+%% Saga- and step-level state machines (ADR-0003). Any transition not drawn here is illegal
+%% and is rejected by SagaStateMachine (late/replayed events, T11).
+
+stateDiagram-v2
+    direction LR
+
+    state "Saga level" as SagaLevel {
+        [*] --> STARTED
+        STARTED --> RUNNING : first command enqueued
+        RUNNING --> RUNNING : step SUCCEEDED, next step enqueued
+        RUNNING --> COMPLETED : all required steps SUCCEEDED
+        RUNNING --> WAITING_FOR_RETRY : RETRY / DEFER
+        WAITING_FOR_RETRY --> RUNNING : next_attempt_at due
+        WAITING_FOR_RETRY --> COMPENSATING : retry budget exhausted
+        WAITING_FOR_RETRY --> MANUAL_INTERVENTION_REQUIRED : budget exhausted, policy escalates
+        RUNNING --> VERIFYING_OUTCOME : timeout / lost response (P2)
+        VERIFYING_OUTCOME --> RUNNING : verified COMMITTED, or NOT_FOUND then retry same key
+        VERIFYING_OUTCOME --> COMPENSATING : verified REJECTED
+        VERIFYING_OUTCOME --> MANUAL_INTERVENTION_REQUIRED : verification exhausted
+        RUNNING --> COMPENSATING : permanent rejection, completed steps exist
+        RUNNING --> FAILED_UNRECOVERABLE : rejected, nothing to compensate
+        RUNNING --> MANUAL_INTERVENTION_REQUIRED : ESCALATE (unknown failure)
+        COMPENSATING --> COMPENSATING : one compensation COMPENSATED, next enqueued
+        COMPENSATING --> FAILED_COMPENSATED : every required compensation COMPENSATED
+        COMPENSATING --> MANUAL_INTERVENTION_REQUIRED : a step is COMPENSATION_FAILED
+        MANUAL_INTERVENTION_REQUIRED --> RUNNING : audited admin resume
+        MANUAL_INTERVENTION_REQUIRED --> COMPENSATING : audited admin resume
+        COMPLETED --> [*]
+        FAILED_COMPENSATED --> [*]
+        FAILED_UNRECOVERABLE --> [*]
+    }
+
+    state "Step level" as StepLevel {
+        [*] --> PENDING
+        PENDING --> COMMAND_PUBLISHED : command written to outbox
+        COMMAND_PUBLISHED --> IN_PROGRESS : broker confirm
+        IN_PROGRESS --> SUCCEEDED : success reply
+        IN_PROGRESS --> FAILED : permanent rejection
+        IN_PROGRESS --> RETRY_SCHEDULED : transient failure
+        IN_PROGRESS --> UNKNOWN_OUTCOME : timeout / lost response
+        RETRY_SCHEDULED --> COMMAND_PUBLISHED : due, same idempotency key
+        RETRY_SCHEDULED --> FAILED : retry budget exhausted
+        UNKNOWN_OUTCOME --> SUCCEEDED : verified COMMITTED
+        UNKNOWN_OUTCOME --> RETRY_SCHEDULED : verified NOT_FOUND
+        UNKNOWN_OUTCOME --> FAILED : verified REJECTED
+        SUCCEEDED --> COMPENSATION_PENDING : Saga COMPENSATING
+        COMPENSATION_PENDING --> COMPENSATION_PENDING : compensation transient failure, retry
+        COMPENSATION_PENDING --> COMPENSATED : compensation confirmed
+        COMPENSATION_PENDING --> COMPENSATION_FAILED : compensation exhausted / rejected
+        COMPENSATED --> [*]
+        FAILED --> [*]
+        COMPENSATION_FAILED --> [*]
+    }
