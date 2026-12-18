@@ -46,7 +46,7 @@ Every Boot 4.x release manages Liquibase 5.x, and `liquibase-core` 5.0.4 is lice
 | palantir-java-format | 2.103.0 | Apache-2.0 |
 | JaCoCo Maven plugin | 0.8.16 | EPL-2.0 |
 | Maven Wrapper (only-script) | 3.3.4 | Apache-2.0 |
-| Apache Maven (via wrapper) | 3.9.16, `distributionSha256Sum` pinned (the zip was first checked against Maven Central's SHA-512) | Apache-2.0 |
+| Apache Maven (via wrapper) | 3.9.16, `distributionSha256Sum` pinned for the **`-bin.zip`** (first checked against Maven Central's SHA-512). On POSIX the wrapper uses the zip only if `unzip` is installed; otherwise it fetches the `.tar.gz`, which fails the check. So `unzip` is a prerequisite (verified on Linux 2026-12-18) | Apache-2.0 |
 
 Resilience4j (M5/M6) and the OpenTelemetry instrumentation (M7) will be checked against Boot 4.1 when they are introduced, then added here.
 

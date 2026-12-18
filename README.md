@@ -39,6 +39,7 @@ The versions below are the ones used and verified in development ([ADR-0006](doc
 - JDK 25 (Eclipse Temurin 25.0.5.1+2; the enforcer requires 25.x). You don't need Maven: the wrapper downloads Maven 3.9.16 and checks its SHA-256.
 - A Docker-API-compatible container runtime for local infrastructure and Testcontainers: Podman 5.8.10 (on Windows, a rootful `podman machine` on WSL2) with `docker-compose` v5.8.1 as the `podman compose` provider.
 - bash (Git Bash on Windows) for `scripts/`.
+- On Linux/macOS: `unzip`. Without it, the POSIX `./mvnw` downloads Maven's `.tar.gz` instead of the `.zip`, and the pinned SHA-256 (of the zip) correctly rejects it.
 
 ## Setup and commands
 
@@ -62,7 +63,7 @@ scripts/run-tests.sh --smoke
 scripts/stop-local.sh
 ```
 
-Not yet verified: running the POSIX `./mvnw` directly on Linux or macOS (the scripts use `mvnw.cmd` on Windows), and the `Jenkinsfile` ([tech debt TD-4](docs/tech-debt.md)).
+The POSIX `./mvnw -B test` was also verified on Linux (Temurin 25 on Ubuntu 24.04, with `unzip`) on 2026-12-18. The `Jenkinsfile` passes the Jenkins declarative linter but has not been run on an agent ([tech debt TD-4](docs/tech-debt.md)).
 
 Default local ports, all bound to 127.0.0.1:
 - PostgreSQL 5432

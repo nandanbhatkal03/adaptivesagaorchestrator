@@ -4,7 +4,7 @@ Corrections from the validity report (17 Dec 2026) are applied: C3 (the Koyya co
 
 ## Foundational
 
-0. H. Garcia-Molina and K. Salem, "Sagas," in *Proc. ACM SIGMOD International Conference on Management of Data*, 1987, pp. 249–259. https://doi.org/10.1145/38713.38742
+0. H. Garcia-Molina and K. Salem, "Sagas," in *Proceedings of the 1987 ACM SIGMOD International Conference on Management of Data (SIGMOD '87)*, ACM, 1987, pp. 249–259. https://doi.org/10.1145/38713.38742
 
 ## IEEE publications
 
@@ -28,4 +28,4 @@ Corrections from the validity report (17 Dec 2026) are applied: C3 (the Koyya co
 12. Microsoft, "Saga distributed transactions pattern," Azure Architecture Center. https://learn.microsoft.com/azure/architecture/patterns/saga
 13. Amazon Web Services, "Saga patterns," AWS Prescriptive Guidance. https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-patterns.html
 
-> Check: the page range and DOI for [0] are given from memory. Check them against the ACM Digital Library before submission.
+> [0] was checked against Crossref on 2026-12-18 (title, authors, proceedings, pages 249–259, DOI).

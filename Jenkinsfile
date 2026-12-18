@@ -1,5 +1,7 @@
-// CI pipeline. NOT YET RUN: no Jenkins instance in the development environment (docs/tech-debt.md TD-4).
-// The agent needs JDK 25 and a Docker-API-compatible container runtime for Testcontainers.
+// CI pipeline. Syntax checked with the Jenkins 2.580.3 declarative linter (2026-12-18); not yet run on an agent
+// (docs/tech-debt.md TD-4).
+// The agent needs JDK 25, `unzip` (for the Maven wrapper's checksum-verified zip) and a Docker-API-compatible
+// container runtime for Testcontainers.
 pipeline {
     agent any
 
