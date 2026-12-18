@@ -15,6 +15,7 @@ import com.example.adaptivesaga.contracts.event.OperationFailed;
 import com.example.adaptivesaga.contracts.event.OrderApproved;
 import com.example.adaptivesaga.contracts.event.OrderCancelled;
 import com.example.adaptivesaga.contracts.event.OrderCreated;
+import com.example.adaptivesaga.contracts.event.OrderRejected;
 import com.example.adaptivesaga.contracts.event.PaymentAuthorized;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -90,7 +91,9 @@ class SagaOrchestratorIT {
     private JdbcTemplate jdbc;
 
     @BeforeEach
-    void drainCommandQueues() {
+    void isolateFromEarlierTests() {
+        // Sagas left unfinished by earlier tests must not time out and send commands into this one.
+        jdbc.update("update saga_instance set next_wakeup_at = null");
         for (Participant p : Participant.values()) {
             while (rabbit.receive(p.commandQueue()) != null) {
                 // leftovers of earlier tests
@@ -212,6 +215,39 @@ class SagaOrchestratorIT {
                         Integer.class,
                         sagaId))
                 .isEqualTo(1);
+    }
+
+    @Test
+    void aSagaThatCannotBeProcessedDoesNotBlockTheTimeoutsOfOthers() throws Exception {
+        UUID brokenId = UUID.fromString(startOrder("c-5", "10.00").get("sagaId").stringValue());
+        expect(Participant.ORDER, MessageType.CREATE_ORDER);
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> "IN_PROGRESS"
+                        .equals(jdbc.queryForObject(
+                                "select status from saga_step_execution where saga_id = ? and step_order = 1",
+                                String.class,
+                                brokenId)));
+        jdbc.update(
+                "update saga_instance set saga_data = '{}', next_wakeup_at = now() - interval '1 hour' where saga_id = ?",
+                brokenId);
+
+        JsonNode started = startOrder("c-6", "10.00");
+        UUID sagaId = UUID.fromString(started.get("sagaId").stringValue());
+        UUID orderId = UUID.fromString(started.get("orderId").stringValue());
+        MessageEnvelope first = expect(Participant.ORDER, MessageType.CREATE_ORDER);
+        // No reply: only the scheduler can notice the timeout and send the retry.
+        MessageEnvelope retry = expect(Participant.ORDER, MessageType.CREATE_ORDER);
+
+        assertThat(retry.sagaId()).isEqualTo(sagaId);
+        assertThat(retry.idempotencyKey()).isEqualTo(first.idempotencyKey());
+        reply(retry, new OrderRejected(orderId, "TEST"));
+        reply(expect(Participant.ORDER, MessageType.CREATE_ORDER), new OrderRejected(orderId, "TEST"));
+        awaitStatus(sagaId, "FAILED_UNRECOVERABLE");
+        assertThat(jdbc.queryForList(
+                        "select failure_class from recovery_decision where saga_id = ? order by decision_time",
+                        String.class,
+                        sagaId))
+                .containsExactly("TIMEOUT", "REJECTED", "REJECTED");
     }
 
     @Test

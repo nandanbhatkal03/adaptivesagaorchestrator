@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -80,13 +81,15 @@ class JpaSagaRepository implements SagaRepository {
     }
 
     @Override
-    public Optional<UUID> claimNextDue(Instant now) {
-        return jdbc.sql("""
-                        select saga_id from saga_instance
-                        where next_wakeup_at <= :now
-                        order by next_wakeup_at
-                        limit 1
-                        for update skip locked""").param("now", Timestamp.from(now)).query(UUID.class).optional();
+    public Optional<UUID> claimNextDue(Instant now, Set<UUID> exclude) {
+        String notExcluded = exclude.isEmpty() ? "" : " and saga_id not in (:exclude)";
+        JdbcClient.StatementSpec claim = jdbc.sql("select saga_id from saga_instance where next_wakeup_at <= :now"
+                        + notExcluded + " order by next_wakeup_at limit 1 for update skip locked")
+                .param("now", Timestamp.from(now));
+        if (!exclude.isEmpty()) {
+            claim = claim.param("exclude", exclude);
+        }
+        return claim.query(UUID.class).optional();
     }
 
     private void copy(SagaInstance saga, SagaInstanceEntity entity) {

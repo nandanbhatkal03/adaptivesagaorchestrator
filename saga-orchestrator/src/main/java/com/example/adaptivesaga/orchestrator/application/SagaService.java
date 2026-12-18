@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -96,32 +97,44 @@ public class SagaService {
     }
 
     /**
-     * Processes up to {@code max} Sagas whose retry or timeout is due, each in its own transaction.
+     * Processes up to {@code max} Sagas whose retry or timeout is due, each at most once and in its own
+     * transaction. A Saga that fails is logged and skipped until the next pass, so it cannot block the others.
      *
      * @return how many Sagas were processed
      */
     public int wakeUpDueSagas(int max) {
         Set<UUID> seen = new HashSet<>();
         int processed = 0;
-        while (processed < max) {
-            Optional<UUID> handled = withConflictRetry(() -> tx.execute(status -> {
-                Instant now = clock.instant();
-                Optional<UUID> due = sagas.claimNextDue(now);
-                if (due.isEmpty() || seen.contains(due.get())) {
-                    return Optional.<UUID>empty();
+        while (seen.size() < max) {
+            AtomicReference<UUID> claimed = new AtomicReference<>();
+            try {
+                if (!withConflictRetry(() -> tx.execute(status -> wakeUpNextDue(seen, claimed)))) {
+                    break;
                 }
-                SagaInstance saga = sagas.load(due.get()).orElseThrow();
-                engine.onWakeup(saga, now, jitter.next());
-                write(saga);
-                return due;
-            }));
-            if (handled.isEmpty()) {
-                break;
+                processed++;
+            } catch (RuntimeException e) {
+                if (claimed.get() == null) {
+                    throw e; // the claim itself failed, e.g. the database is down
+                }
+                log.error("wake-up of saga {} failed; it is retried on the next pass", claimed.get(), e);
             }
-            seen.add(handled.get());
-            processed++;
+            seen.add(claimed.get());
         }
         return processed;
+    }
+
+    private boolean wakeUpNextDue(Set<UUID> seen, AtomicReference<UUID> claimed) {
+        claimed.set(null);
+        Instant now = clock.instant();
+        Optional<UUID> due = sagas.claimNextDue(now, seen);
+        if (due.isEmpty()) {
+            return false;
+        }
+        claimed.set(due.get());
+        SagaInstance saga = sagas.load(due.get()).orElseThrow();
+        engine.onWakeup(saga, now, jitter.next());
+        write(saga);
+        return true;
     }
 
     /** The relay saw the broker confirm {@code messageId}; starts the step's timeout clock (ADR-0007 §4). */

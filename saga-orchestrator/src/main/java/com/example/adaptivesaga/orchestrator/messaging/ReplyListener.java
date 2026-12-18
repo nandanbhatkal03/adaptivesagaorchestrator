@@ -40,7 +40,7 @@ class ReplyListener {
         MessageEnvelope reply;
         try {
             reply = codec.decode(message.getBody());
-        } catch (MalformedMessageException e) { // includes UnsupportedSchemaVersionException {
+        } catch (MalformedMessageException e) { // includes UnsupportedSchemaVersionException
             log.warn(
                     "dead-lettering malformed reply {}: {}",
                     message.getMessageProperties().getMessageId(),

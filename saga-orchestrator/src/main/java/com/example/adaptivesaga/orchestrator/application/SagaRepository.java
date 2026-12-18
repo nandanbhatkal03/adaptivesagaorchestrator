@@ -3,6 +3,7 @@ package com.example.adaptivesaga.orchestrator.application;
 import com.example.adaptivesaga.orchestrator.domain.SagaInstance;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** Durable Saga state. Implementations hide the JPA entities (build prompt §4.3). */
@@ -21,7 +22,8 @@ public interface SagaRepository {
 
     /**
      * Locks and returns the Saga with the earliest due {@code next_wakeup_at}, skipping Sagas locked by
-     * other instances ({@code FOR UPDATE SKIP LOCKED}). Must run inside the transaction that processes it.
+     * other instances ({@code FOR UPDATE SKIP LOCKED}) and those in {@code exclude}. Must run inside the
+     * transaction that processes it.
      */
-    Optional<UUID> claimNextDue(Instant now);
+    Optional<UUID> claimNextDue(Instant now, Set<UUID> exclude);
 }
