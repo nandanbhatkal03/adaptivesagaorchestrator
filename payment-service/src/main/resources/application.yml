@@ -15,6 +15,20 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:saga}
+    password: ${RABBITMQ_PASSWORD:}
+    publisher-confirm-type: simple
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: ${RABBITMQ_PREFETCH:10}
+        default-requeue-rejected: false
   mvc:
     problemdetails:
       enabled: true
@@ -27,6 +41,15 @@ server:
     include-message: never
     include-binding-errors: never
     include-exception: false
+
+outbox:
+  poll-interval: ${OUTBOX_POLL:100ms}
+  batch-size: 50
+  confirm-timeout: 5s
+
+logging:
+  pattern:
+    level: "%5p [saga=%X{sagaId:-} corr=%X{correlationId:-} step=%X{stepName:-}]"
 
 management:
   endpoints:

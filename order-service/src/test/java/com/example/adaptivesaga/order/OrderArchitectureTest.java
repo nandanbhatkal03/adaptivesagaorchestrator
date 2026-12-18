@@ -8,10 +8,7 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
 
-/**
- * Hexagonal layering rules (build prompt §4.2). {@code allowEmptyShould(true)} is needed only while the
- * packages hold no classes yet (M3); remove it in M4 (tracked in docs/tech-debt.md).
- */
+/** Hexagonal layering rules (build prompt §4.2). Their subject layers have classes since M4, so a rule that matches nothing fails. */
 class OrderArchitectureTest {
 
     private static final String ROOT = "com.example.adaptivesaga.order";
@@ -34,7 +31,6 @@ class OrderArchitectureTest {
                         "tools.jackson..",
                         "com.fasterxml..",
                         "com.rabbitmq..")
-                .allowEmptyShould(true)
                 .check(CLASSES);
     }
 
@@ -52,7 +48,6 @@ class OrderArchitectureTest {
                         "..order.outbox..",
                         "..order.idempotency..",
                         "..order.persistence..")
-                .allowEmptyShould(true)
                 .check(CLASSES);
     }
 
@@ -69,7 +64,6 @@ class OrderArchitectureTest {
                         "..order.outbox..",
                         "..order.idempotency..",
                         "..order.persistence..")
-                .allowEmptyShould(true)
                 .check(CLASSES);
     }
 
@@ -88,10 +82,6 @@ class OrderArchitectureTest {
 
     @Test
     void packagesAreFreeOfCycles() {
-        slices().matching(ROOT + ".(*)..")
-                .should()
-                .beFreeOfCycles()
-                .allowEmptyShould(true)
-                .check(CLASSES);
+        slices().matching(ROOT + ".(*)..").should().beFreeOfCycles().check(CLASSES);
     }
 }

@@ -1,0 +1,4 @@
+# Seeds demo stock (TD-3). Used by scripts/run-tests.sh and the demo script.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo
