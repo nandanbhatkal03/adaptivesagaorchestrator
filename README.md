@@ -2,7 +2,7 @@
 
 **Failure-Aware Adaptive Saga Orchestration for Reliable Distributed Transactions in Event-Driven Microservices**: a research prototype in Java 25, Spring Boot 4.1, RabbitMQ 4.4 and PostgreSQL 18.
 
-> **Status: milestone M3 (foundation).** Contracts, infrastructure, and the Order, Inventory and Payment services exist, with their own databases, schemas and health endpoints. No Saga runs yet: the orchestrator and the fixed-policy baseline arrive in M4.
+> **Status: milestone M4 (fixed-policy baseline B0).** An order Saga runs end to end through the gateway, the orchestrator and the three participants over RabbitMQ, with durable state, retries with backoff, reverse-order compensation and escalation to manual intervention. The failure-aware policy (P1) arrives in M5. No experiment results exist yet.
 
 ## What this project is, and what it claims
 
@@ -24,10 +24,13 @@ An e-commerce order Saga (CreateOrder → ReserveInventory → AuthorizePayment 
 | Path | Contents |
 |---|---|
 | `common-contracts/` | Versioned message envelope, commands and events, idempotency key, strict JSON codec. No Spring |
-| `order-service/`, `inventory-service/`, `payment-service/` | Participant services (hexagonal packages; Flyway schemas) |
+| `order-service/`, `inventory-service/`, `payment-service/` | Participant services (hexagonal packages; Flyway schemas; command handlers with inbox, idempotency and outbox) |
+| `saga-orchestrator/` | Saga engine, state machine, B0 recovery policy, scheduler, REST API |
+| `api-gateway/` | Spring Cloud Gateway (WebMVC) routes to the orchestrator and order-service |
+| `testing/integration/` | End-to-end tests that run the five real jars; Bruno request collection (`bruno/`) |
 | `infrastructure/` | Podman Compose file, PostgreSQL init, RabbitMQ topology |
 | `scripts/` | Build, start/stop and test scripts (bash; on Windows use Git Bash) |
-| `docs/adr/` | Architecture decisions 0001–0006 |
+| `docs/adr/` | Architecture decisions 0001–0007 |
 | `docs/architecture/` | HLD, LLD, state machine, database design |
 | `docs/literature-review/` | References, comparison matrix and gaps, with the validity-report corrections applied |
 | `docs/source/` | Blueprint and literature validity report (inputs) |
@@ -59,22 +62,43 @@ scripts/start-local.sh
 # 4. Start each service as a real process against the local infrastructure and check readiness
 scripts/run-tests.sh --smoke
 
-# 5. Stop (add --purge to delete the data volumes)
+# 5. Run the B0 demo: starts all five services (payment with the `fault` profile), sends four
+#    orders through the gateway (T01 success, T02 transient payment failure, T04 out of stock,
+#    T04 payment declined) and prints each Saga's state sequence
+scripts/demo-baseline.sh
+
+# 6. Stop (add --purge to delete the data volumes)
 scripts/stop-local.sh
 ```
+
+`clean verify` also runs the end-to-end module (about 75 s; it starts its own PostgreSQL and RabbitMQ containers). Skip it with `./mvnw verify -DskipE2E`. Steps 2–6 were re-run for M4 on 2026-12-18.
 
 The POSIX `./mvnw -B test` was also verified on Linux (Temurin 25 on Ubuntu 24.04, with `unzip`) on 2026-12-18. The `Jenkinsfile` passes the Jenkins declarative linter but has not been run on an agent ([tech debt TD-4](docs/tech-debt.md)).
 
 Default local ports, all bound to 127.0.0.1:
 - PostgreSQL 5432
 - RabbitMQ 5672 and 15672 (management)
-- order-service 8081, inventory-service 8082, payment-service 8083
+- api-gateway 8080, order-service 8081, inventory-service 8082, payment-service 8083, saga-orchestrator 8084
 
 Each service exposes `/actuator/health/{liveness,readiness}`.
 
+## API (through the gateway, port 8080)
+
+| Method and path | Routed to | Result |
+|---|---|---|
+| `POST /api/orders` | orchestrator | 202 with `{sagaId, orderId}` and `Location: /api/sagas/{sagaId}`; 400 on invalid input |
+| `GET /api/sagas/{sagaId}` | orchestrator | Saga status, steps and transition history |
+| `GET /api/orders/{orderId}` | order-service | Order status and lines |
+
+```bash
+curl -s -X POST http://127.0.0.1:8080/api/orders -H 'Content-Type: application/json'   -d '{"customerId":"c-1","lines":[{"sku":"SKU-APPLE","quantity":2}],"total":{"amount":3.00,"currency":"EUR"}}'
+```
+
+OpenAPI: `http://127.0.0.1:8084/v3/api-docs`. Sample requests: `testing/integration/bruno/` (not yet run with Bruno).
+
 ## Configuration
 
-All service settings come from environment variables: `SERVER_PORT`, `DB_URL`, `DB_USER`, `DB_PASSWORD`, `DB_POOL_SIZE`. No secret has a default value, and secrets live only in the git-ignored `.env`. Services run in UTC.
+All service settings come from environment variables: `SERVER_PORT`, `DB_URL`, `DB_USER`, `DB_PASSWORD`, `DB_POOL_SIZE`, and the RabbitMQ connection (`RABBITMQ_*`). The gateway reads `ORCHESTRATOR_URL` and `ORDER_SERVICE_URL`. The orchestrator's retry budget is under `saga.recovery.*` (ADR-0007 §6). No secret has a default value, and secrets live only in the git-ignored `.env`. Services run in UTC.
 
 ## README checklist (blueprint §18)
 
@@ -85,7 +109,7 @@ All service settings come from environment variables: `SERVER_PORT`, `DB_URL`, `
 - [x] Local setup instructions (verified commands only)
 - [x] Environment variable example file without secrets
 - [x] Build and test commands
-- [ ] API documentation and sample requests (M4: springdoc + Bruno)
+- [x] API documentation and sample requests (springdoc + Bruno collection)
 - [ ] Failure scenarios and how to run them (M6–M7)
 - [ ] Experiment protocol and metric definitions (metrics: [evaluation-metrics](docs/testing/evaluation-metrics.md); protocol in M8)
 - [ ] Results with configuration and raw data (M8)

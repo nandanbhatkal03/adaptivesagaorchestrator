@@ -33,8 +33,10 @@ flowchart TB
 | One database and role per service | [database-design.md](database-design.md) |
 | Services share only `common-contracts` | Maven enforcer + ArchUnit |
 
-## Status (M3)
+## Status (M4)
 
-Built: `common-contracts`; order, inventory and payment services (health, schema, no handlers yet); PostgreSQL and RabbitMQ topology.
+Built:
+- M3: `common-contracts`; PostgreSQL and RabbitMQ topology; the three participant schemas.
+- M4: participant command handlers (inbox + idempotency + outbox in one transaction, relay with publisher confirms); `saga-orchestrator` with the B0 fixed recovery policy, durable state, audit trail and wake-up scheduler; `api-gateway` (Spring Cloud Gateway WebMVC); an end-to-end test module that runs the real jars. Design decisions: [ADR-0007](../adr/0007-m4-orchestrator-design.md).
 
-Next (M4): the orchestrator, the gateway, handlers, and the B0 policy.
+Next (M5): the failure classifier and the failure-aware policy (P1).

@@ -42,9 +42,22 @@ All timestamps are `timestamptz`, and every service JVM runs in UTC.
 
 ## orchestrator (`orchestrator_db`, M4)
 
-These follow blueprint §11.4: `saga_instance` (with `version`), `saga_step_execution`, `recovery_decision`, `orchestrator_outbox`, `orchestrator_inbox`, `compensation_execution`, `manual_intervention`. The design is detailed in M4, together with the indexes the scheduler polls (`next_attempt_at`).
+Tables follow blueprint §11.4, plus `saga_transition` ([ADR-0007](../adr/0007-m4-orchestrator-design.md) §2). Migration: `saga-orchestrator/src/main/resources/db/migration/V1__baseline.sql`.
 
-## Constraints tested in M3
+| Table | Notes |
+|---|---|
+| `saga_instance` | `business_key UNIQUE` (one Saga per order); `status` and `recovery_mode` checked against the enums; `saga_data json`; `version` for optimistic locking; `next_wakeup_at` with a partial index, polled by the scheduler (ADR-0007 §3) |
+| `saga_step_execution` | `UNIQUE (saga_id, step_name)` and `(saga_id, step_order)`; `attempt_count >= 0`; per-step `next_attempt_at`, `first_attempt_at` (retry budget) and `in_progress_at` (timeout) |
+| `compensation_execution` | At most one per step (`UNIQUE (saga_id, step_name)`); `status` ∈ PENDING, COMPENSATED, FAILED |
+| `saga_transition` | Append-only; identity PK gives commit order; `step_name` is set exactly when `scope = 'STEP'` |
+| `recovery_decision` | Each policy decision with failure class, action, attempt, delay, mode and `policy_version` |
+| `manual_intervention` | Open cases have `resolved_at` null (partial index); resolution comes with the admin API in M6 |
+| `orchestrator_outbox` | Same shape as the participant outbox, plus `saga_id`, `exchange` and `routing_key` |
+| `orchestrator_inbox` | `message_id` PK; `processing_status` ∈ APPLIED, STALE, so a stale or illegal reply is recorded and never applied (T11) |
+
+Column names differ from the blueprint in a few places: the message key is `message_id` (blueprint: `event_id`/`message_id` used interchangeably), and the scheduler polls `saga_instance.next_wakeup_at` instead of scanning `next_attempt_at` on every step table.
+
+## Constraints tested (M3, extended in M4)
 
 Each service's `*ServiceApplicationIT` checks:
 - order: a zero quantity is rejected

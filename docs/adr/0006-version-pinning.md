@@ -28,8 +28,8 @@ The compiler release, `java.version` and the enforcer range `[25,26)` are set in
 | Item | Pinned | Evidence |
 |---|---|---|
 | Spring Boot | **4.1.3** (parent `spring-boot-starter-parent`) | Latest 4.1.x on Maven Central, 2026-12-17 |
-| Spring Cloud | **2025.1.5** (imported in M4 with the Gateway) | The official matrix at spring.io/projects/spring-cloud maps "2025.1.x aka Oakwood → 4.0.x, 4.1.x (Starting with 2025.1.2)". No row exists for 2026.0.x or Boot 4.2.x. Gateway 5.0.5 is in that train |
-| springdoc-openapi | **3.1.1** (from M4) | 3.1.1's parent is `spring-boot-starter-parent` 4.1.0. Versions 3.2.x and 3.3.0 are built on Boot 4.2.0, so they are not used |
+| Spring Cloud | **2025.1.5** (BOM imported in the parent POM since M4; used by `api-gateway` through `spring-cloud-starter-gateway-server-webmvc` 5.0.5). 2025.1.6 was released during M4 and is not adopted yet (open question at the M4 gate) | The official matrix at spring.io/projects/spring-cloud maps "2025.1.x aka Oakwood → 4.0.x, 4.1.x (Starting with 2025.1.2)". No row exists for 2026.0.x or Boot 4.2.x. Gateway 5.0.5 is in that train |
+| springdoc-openapi | **3.1.1** (used by `saga-orchestrator` since M4) | 3.1.1's parent is `spring-boot-starter-parent` 4.1.0. Versions 3.2.x and 3.3.0 are built on Boot 4.2.0, so they are not used |
 
 Everything the Boot 4.1.3 BOM manages uses **the BOM's version, with no overrides**: Spring Framework 7.0.11, Spring AMQP 4.1.3, Spring Security 7.1.3, Hibernate 7.4.15.Final, Jackson 3.1.8, PostgreSQL JDBC 42.7.14, Flyway 12.4.0, Testcontainers 2.0.5, JUnit Jupiter 6.0.3, Mockito 5.23.0, AssertJ 3.27.7, Awaitility 4.3.0, Micrometer 1.17.3, and the Maven Enforcer, Surefire and Failsafe plugins.
 
@@ -46,6 +46,7 @@ Every Boot 4.x release manages Liquibase 5.x, and `liquibase-core` 5.0.4 is lice
 | palantir-java-format | 2.103.0 | Apache-2.0 |
 | JaCoCo Maven plugin | 0.8.16 | EPL-2.0 |
 | Maven Wrapper (only-script) | 3.3.4 | Apache-2.0 |
+| slf4j-simple (test scope, `integration-tests` only; version from the Boot BOM) | Boot-managed | MIT |
 | Apache Maven (via wrapper) | 3.9.16, `distributionSha256Sum` pinned for the **`-bin.zip`** (first checked against Maven Central's SHA-512). On POSIX the wrapper uses the zip only if `unzip` is installed; otherwise it fetches the `.tar.gz`, which fails the check. So `unzip` is a prerequisite (verified on Linux 2026-12-18) | Apache-2.0 |
 
 Resilience4j (M5/M6) and the OpenTelemetry instrumentation (M7) will be checked against Boot 4.1 when they are introduced, then added here.
