@@ -1,0 +1,47 @@
+# Only the public API of blueprint §11.5 is routed; /internal/** and /api/admin/** are never exposed here.
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: start-order-saga
+              uri: ${ORCHESTRATOR_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/orders
+                - Method=POST
+            - id: saga-status
+              uri: ${ORCHESTRATOR_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/sagas/{sagaId}
+                - Method=GET
+            - id: order-status
+              uri: ${ORDER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/orders/{orderId}
+                - Method=GET
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+    include-exception: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
