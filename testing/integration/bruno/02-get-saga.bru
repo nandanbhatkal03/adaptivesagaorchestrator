@@ -1,0 +1,14 @@
+meta {
+  name: Saga state and history
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{gateway}}/api/sagas/{{sagaId}}
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}

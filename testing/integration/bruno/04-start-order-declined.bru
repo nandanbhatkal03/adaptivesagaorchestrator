@@ -1,0 +1,24 @@
+meta {
+  name: Start order with payment above simulated limit (T04)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{gateway}}/api/orders
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "customerId": "bruno-2",
+    "lines": [{ "sku": "SKU-PEAR", "quantity": 1 }],
+    "total": { "amount": 20000.00, "currency": "EUR" }
+  }
+}
+
+vars:post-response {
+  sagaId: res.body.sagaId
+  orderId: res.body.orderId
+}

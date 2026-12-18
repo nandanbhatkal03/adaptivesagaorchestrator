@@ -1,0 +1,6 @@
+{
+  "version": "1",
+  "name": "adaptivesagaorchestrator",
+  "type": "collection",
+  "ignore": ["node_modules", ".git"]
+}
