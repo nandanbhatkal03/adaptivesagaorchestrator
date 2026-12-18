@@ -1,5 +1,6 @@
 %% Saga- and step-level state machines (ADR-0003). Any transition not drawn here is illegal
-%% and is rejected by SagaStateMachine (late/replayed events, T11).
+%% and is rejected by SagaStateMachine (late/replayed events, T11). SagaStateMachineDiagramTest checks
+%% that the code's transition tables match the edges below exactly. B0 mapping: ADR-0007 §5.
 
 stateDiagram-v2
     direction LR
@@ -33,11 +34,11 @@ stateDiagram-v2
     state "Step level" as StepLevel {
         [*] --> PENDING
         PENDING --> COMMAND_PUBLISHED : command written to outbox
-        COMMAND_PUBLISHED --> IN_PROGRESS : broker confirm
+        COMMAND_PUBLISHED --> IN_PROGRESS : broker confirm, or a reply arriving first
         IN_PROGRESS --> SUCCEEDED : success reply
-        IN_PROGRESS --> FAILED : permanent rejection
-        IN_PROGRESS --> RETRY_SCHEDULED : transient failure
-        IN_PROGRESS --> UNKNOWN_OUTCOME : timeout / lost response
+        IN_PROGRESS --> FAILED : permanent rejection, or B0 failure with budget exhausted
+        IN_PROGRESS --> RETRY_SCHEDULED : transient failure (B0: any failure or timeout, budget left)
+        IN_PROGRESS --> UNKNOWN_OUTCOME : timeout / lost response (P1/P2 only)
         RETRY_SCHEDULED --> COMMAND_PUBLISHED : due, same idempotency key
         RETRY_SCHEDULED --> FAILED : retry budget exhausted
         UNKNOWN_OUTCOME --> SUCCEEDED : verified COMMITTED

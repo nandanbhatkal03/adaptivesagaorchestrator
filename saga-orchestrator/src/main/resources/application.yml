@@ -1,0 +1,82 @@
+# All environment-specific values come from environment variables; no secrets have defaults.
+spring:
+  application:
+    name: saga-orchestrator
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/orchestrator_db}
+    username: ${DB_USER:orchestrator_svc}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:saga}
+    password: ${RABBITMQ_PASSWORD:}
+    publisher-confirm-type: simple
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: ${RABBITMQ_PREFETCH:10}
+        default-requeue-rejected: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+# Variant switches (ADR-0004) and the shared retry budget (ADR-0007 §6). Recorded with every decision.
+saga:
+  recovery:
+    mode: ${SAGA_RECOVERY_MODE:FIXED}
+    policy-version: ${SAGA_POLICY_VERSION:B0-v1}
+    max-attempts: ${SAGA_RECOVERY_MAX_ATTEMPTS:3}
+    max-elapsed: ${SAGA_RECOVERY_MAX_ELAPSED:30s}
+    base-delay: ${SAGA_RECOVERY_BASE_DELAY:200ms}
+    max-delay: ${SAGA_RECOVERY_MAX_DELAY:2s}
+    max-jitter: ${SAGA_RECOVERY_MAX_JITTER:100ms}
+    jitter-seed: ${SAGA_RECOVERY_JITTER_SEED:42}
+    verify-outcome:
+      enabled: ${SAGA_VERIFY_OUTCOME:false}
+  restart-recovery:
+    mode: ${SAGA_RESTART_RECOVERY_MODE:OUTBOX_ONLY}
+  step-timeout: ${SAGA_STEP_TIMEOUT:10s}
+  scheduler:
+    poll-interval: ${SAGA_SCHEDULER_POLL:250ms}
+    batch-size: 50
+  outbox:
+    poll-interval: ${SAGA_OUTBOX_POLL:100ms}
+    batch-size: 50
+    confirm-timeout: 5s
+
+server:
+  port: ${SERVER_PORT:8084}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+    include-exception: false
+
+logging:
+  pattern:
+    level: "%5p [saga=%X{sagaId:-} corr=%X{correlationId:-} step=%X{stepName:-}]"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
