@@ -74,4 +74,12 @@ public record MessageEnvelope(
                 occurredAt,
                 payload);
     }
+
+    /**
+     * A reply to this message: same Saga, step, correlation ID and idempotency key, with a fresh
+     * {@code messageId}. Participants use it so that every reply carries the routing facts of its command.
+     */
+    public MessageEnvelope replyWith(Instant replyOccurredAt, Payload replyPayload) {
+        return create(sagaId, stepId, stepName, correlationId, idempotencyKey, replyOccurredAt, replyPayload);
+    }
 }

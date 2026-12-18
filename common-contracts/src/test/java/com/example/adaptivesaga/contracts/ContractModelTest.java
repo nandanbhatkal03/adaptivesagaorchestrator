@@ -120,4 +120,35 @@ class ContractModelTest {
         assertThat(envelope.type()).isEqualTo(MessageType.ORDER_CREATED);
         assertThat(envelope.schemaVersion()).isEqualTo(MessageEnvelope.CURRENT_SCHEMA_VERSION);
     }
+
+    @Test
+    void replyKeepsTheRoutingFactsOfTheCommandWithAFreshMessageId() {
+        MessageEnvelope command = MessageEnvelope.create(
+                SampleMessages.SAGA_ID,
+                SampleMessages.STEP_ID,
+                StepName.CREATE_ORDER,
+                SampleMessages.CORRELATION_ID,
+                IdempotencyKey.of(SampleMessages.SAGA_ID, StepName.CREATE_ORDER, StepAction.EXECUTE),
+                SampleMessages.OCCURRED_AT,
+                SampleMessages.payloadFor(MessageType.CREATE_ORDER));
+
+        MessageEnvelope reply =
+                command.replyWith(SampleMessages.OCCURRED_AT.plusSeconds(1), new OrderCreated(SampleMessages.ORDER_ID));
+
+        assertThat(reply.messageId()).isNotEqualTo(command.messageId());
+        assertThat(reply.type()).isEqualTo(MessageType.ORDER_CREATED);
+        assertThat(reply)
+                .extracting(
+                        MessageEnvelope::sagaId,
+                        MessageEnvelope::stepId,
+                        MessageEnvelope::stepName,
+                        MessageEnvelope::correlationId,
+                        MessageEnvelope::idempotencyKey)
+                .containsExactly(
+                        command.sagaId(),
+                        command.stepId(),
+                        command.stepName(),
+                        command.correlationId(),
+                        command.idempotencyKey());
+    }
 }
