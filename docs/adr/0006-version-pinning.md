@@ -66,7 +66,7 @@ Compose uses `tag@digest`. Testcontainers uses the same tags, passed from the pa
 |---|---|
 | JDK | Eclipse Temurin 25.0.5.1+2 (LTS), checksum-verified. Temurin 21.0.13.1+2 was used for the first M3 build |
 | OS | Windows 11 Pro 10.0.26300; WSL 3.0.5 (kernel 6.18.58.1-1) |
-| Container runtime | Podman 5.8.10, rootful machine (4 vCPU, 6 GB RAM) |
+| Container runtime | Podman client 5.8.10, rootful machine running server 5.8.11 (seen 2026-12-18; 4 vCPU, 6 GB RAM) |
 | Compose provider | docker-compose v5.8.1 (Apache-2.0), called by `podman compose` |
 
 ## Consequences

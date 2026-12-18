@@ -55,7 +55,7 @@ Tables follow blueprint §11.4, plus `saga_transition` ([ADR-0007](../adr/0007-m
 | `orchestrator_outbox` | Same shape as the participant outbox, plus `saga_id`, `exchange` and `routing_key` |
 | `orchestrator_inbox` | `message_id` PK; `processing_status` ∈ APPLIED, STALE, so a stale or illegal reply is recorded and never applied (T11) |
 
-Column names differ from the blueprint in a few places: the message key is `message_id` (blueprint: `event_id`/`message_id` used interchangeably), and the scheduler polls `saga_instance.next_wakeup_at` instead of scanning `next_attempt_at` on every step table.
+Differences from blueprint §11.4: the outbox and inbox use `message_id`, `saga_id` and `message_type` where the blueprint has `event_id`, `aggregate_id` and `event_type`, and the scheduler polls `saga_instance.next_wakeup_at` instead of scanning `next_attempt_at` on every step table.
 
 ## Constraints tested (M3, extended in M4)
 

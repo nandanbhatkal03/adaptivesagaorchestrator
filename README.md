@@ -86,7 +86,7 @@ Each service exposes `/actuator/health/{liveness,readiness}`.
 
 | Method and path | Routed to | Result |
 |---|---|---|
-| `POST /api/orders` | orchestrator | 202 with `{sagaId, orderId}` and `Location: /api/sagas/{sagaId}`; 400 on invalid input |
+| `POST /api/orders` | orchestrator | 202 with `{sagaId, orderId, status, sagaUrl, orderUrl}` and `Location: /api/sagas/{sagaId}`; 400 on invalid input |
 | `GET /api/sagas/{sagaId}` | orchestrator | Saga status, steps and transition history |
 | `GET /api/orders/{orderId}` | order-service | Order status and lines |
 

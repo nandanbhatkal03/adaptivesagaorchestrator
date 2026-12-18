@@ -21,14 +21,14 @@ The M4 gate asks that the "sequence of states [is] visible via API". `saga_trans
 
 ### 3. A single wake-up column for the scheduler
 
-The aggregate computes `saga_instance.next_wakeup_at` as the earliest of: a step's `next_attempt_at`, a step's timeout deadline, or a compensation's retry or timeout deadline. The scheduler claims due Sagas one at a time with `SELECT … FOR UPDATE SKIP LOCKED LIMIT 1`, and processes each one in the same transaction as the claim. A partial index covers `next_wakeup_at`. This is safe when several orchestrator instances run.
+The aggregate computes `saga_instance.next_wakeup_at` as the earliest of: a step's `next_attempt_at`, a step's timeout deadline, or a compensation's retry or timeout deadline. The scheduler claims due Sagas one at a time with `SELECT … FOR UPDATE SKIP LOCKED LIMIT 1`, and processes each one in the same transaction as the claim. A partial index covers `next_wakeup_at`. A Saga whose wake-up fails is logged and skipped for the rest of that pass, so it cannot block the others. This is safe when several orchestrator instances run.
 
 ### 4. When a step is `IN_PROGRESS`
 
 - A step enters `COMMAND_PUBLISHED` in the transaction that writes its command to the outbox.
 - After the broker confirms the publish, the outbox relay calls `onCommandPublished(sagaId, messageId)` in a separate transaction. That call moves the step to `IN_PROGRESS` only if `messageId` is still the step's latest command, and starts its timeout clock.
 - A reply can arrive before that callback runs. The state machine then applies `COMMAND_PUBLISHED → IN_PROGRESS` first: a reply proves the command was delivered.
-- Known gap: the callback can be lost if the orchestrator crashes after the confirm. The step would then stay `COMMAND_PUBLISHED` without a timeout. Restart recovery (M7) closes this gap (TD-11).
+- Known gap: the callback can be lost if the orchestrator crashes, or its database call fails, after the confirm. The step would then stay `COMMAND_PUBLISHED` without a timeout. Restart recovery (M7) closes this gap (TD-11).
 
 ### 5. How B0 maps onto the state model
 

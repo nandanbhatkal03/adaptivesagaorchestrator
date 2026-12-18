@@ -44,7 +44,7 @@ Packages under `com.example.adaptivesaga.orchestrator`, enforced by `Orchestrato
 
 | Package | Contents |
 |---|---|
-| `domain` | `SagaInstance` (aggregate with step and compensation executions, pending commands, transitions, decisions), `OrderSagaDefinition` (CreateOrder → ReserveInventory → AuthorizePayment, each with its compensation) |
+| `domain` | `SagaInstance` (aggregate with step and compensation executions, pending commands, transitions, decisions), `OrderSagaDefinition` (CREATE_ORDER → RESERVE_INVENTORY → AUTHORIZE_PAYMENT → APPROVE_ORDER; the first three have compensations, APPROVE_ORDER has none) |
 | `state` | `SagaStateMachine`: the only caller of `SagaInstance.changeStatus`; its tables are parity-tested against [state-machine.mmd](state-machine.mmd) |
 | `recoverypolicy` | `RecoveryPolicy` port, `FixedRecoveryPolicy` (B0), `RetrySettings` (exponential backoff with seeded jitter, attempt and elapsed-time budget) |
 | `compensation` | `CompensationPlanner`: SUCCEEDED steps in reverse order, one at a time |
