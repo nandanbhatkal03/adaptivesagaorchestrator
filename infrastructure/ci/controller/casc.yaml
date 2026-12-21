@@ -1,0 +1,46 @@
+# Jenkins configuration as code. ${...} values come from infrastructure/ci/.env (git-ignored).
+jenkins:
+  systemMessage: "adaptivesagaorchestrator local CI. Configured by infrastructure/ci/controller/casc.yaml."
+  numExecutors: 0 # builds run only on the agent, never on the controller
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy: loggedInUsersCanDoAnything
+  nodes:
+    - permanent:
+        name: "podman-jdk25"
+        labelString: "jdk25 podman"
+        remoteFS: "/home/jenkins/agent"
+        numExecutors: 1
+        launcher:
+          inbound:
+            webSocket: true
+  crumbIssuer: standard
+
+unclassified:
+  location:
+    url: "http://127.0.0.1:${JENKINS_PORT:-8090}/"
+
+jobs:
+  - script: |
+      pipelineJob('adaptivesagaorchestrator') {
+        description('Runs the repository Jenkinsfile from the read-only mount of the local clone.')
+        parameters {
+          stringParam('BRANCH', 'main', 'Local branch to build (must be committed).')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('file:///repo') }
+                branch('${BRANCH}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }

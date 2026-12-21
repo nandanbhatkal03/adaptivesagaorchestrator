@@ -73,7 +73,7 @@ scripts/stop-local.sh
 
 `clean verify` also runs the end-to-end module (about 75 s; it starts its own PostgreSQL and RabbitMQ containers). Skip it with `./mvnw verify -DskipE2E`. Steps 2–6 were re-run for M4 on 2026-12-18.
 
-The POSIX `./mvnw -B test` was also verified on Linux (Temurin 25 on Ubuntu 24.04, with `unzip`) on 2026-12-18. The `Jenkinsfile` passes the Jenkins declarative linter but has not been run on an agent ([tech debt TD-4](docs/tech-debt.md)).
+The POSIX `./mvnw -B test` was also verified on Linux (Temurin 25 on Ubuntu 24.04, with `unzip`) on 2026-12-18. The `Jenkinsfile` runs on the local Jenkins described below.
 
 Default local ports, all bound to 127.0.0.1:
 - PostgreSQL 5432
@@ -95,6 +95,19 @@ curl -s -X POST http://127.0.0.1:8080/api/orders -H 'Content-Type: application/j
 ```
 
 OpenAPI: `http://127.0.0.1:8084/v3/api-docs`. Sample requests: `testing/integration/bruno/` (not yet run with Bruno).
+
+## Local CI (Jenkins)
+
+A local Jenkins controller and one agent run the repository `Jenkinsfile` (`infrastructure/ci/`, images pinned in [ADR-0006](docs/adr/0006-version-pinning.md)). The job clones this folder through a read-only mount, so it builds only **committed** work on a local branch. The agent uses the Podman machine's API, so Testcontainers and the end-to-end tests run inside the pipeline.
+
+```bash
+cp infrastructure/ci/.env.example infrastructure/ci/.env   # set the admin password (git-ignored)
+scripts/start-ci.sh                       # build the images, start, wait until the agent is online
+scripts/ci-build.sh [branch]              # run the pipeline (default: current branch) and wait for the result
+scripts/stop-ci.sh                        # stop (add --purge to delete Jenkins data and the Maven cache)
+```
+
+UI: `http://127.0.0.1:8090`, user `admin`. Start the Podman machine from your home folder, not from inside the repository; otherwise its helper processes lock the folder they started in.
 
 ## Configuration
 

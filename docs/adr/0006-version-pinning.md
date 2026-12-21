@@ -58,6 +58,15 @@ Resilience4j (M5/M6) and the OpenTelemetry instrumentation (M7) will be checked 
 | PostgreSQL | `postgres:18.7-trixie` | `sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1` |
 | RabbitMQ | `rabbitmq:4.4.2-management` | `sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5` |
 
+Local CI (`infrastructure/ci`, from 2026-12-21; base images of locally built images):
+
+| Image | Tag | Digest |
+|---|---|---|
+| Jenkins controller | `jenkins/jenkins:2.580.3-lts-jdk25` (newest LTS, 2026-11-25; Java 25 supported from LTS 2.541.1) | `sha256:4d85f6cf5a8939647921564952d12a5a761f32a3bc520c2f4e5c3cafa7ea660f` |
+| Jenkins inbound agent | `jenkins/inbound-agent:3398.v6017b_7079644-1-jdk25` (Debian 13, Temurin 25.0.5.1; adds only `unzip`) | `sha256:347facce94e4964de97e31a73bdeb70357c9360ff535a21d93d1e206c8210fff` |
+
+Jenkins plugins are pinned in `infrastructure/ci/controller/plugins.txt`: six chosen ones (`configuration-as-code`, `job-dsl`, `workflow-aggregator`, `git`, `junit`, `timestamper`) and their 65 dependencies at the versions `jenkins-plugin-cli` resolved for 2.580.3 on 2026-12-21. Jenkins core is MIT-licensed. The plugin licences have not been checked one by one yet (TD-15).
+
 Compose uses `tag@digest`. Testcontainers uses the same tags, passed from the parent POM (`test.postgres.image`, `test.rabbitmq.image`).
 
 ### Development toolchain (recorded for the experiment report)

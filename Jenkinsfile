@@ -1,5 +1,5 @@
-// CI pipeline. Syntax checked with the Jenkins 2.580.3 declarative linter (2026-12-18); not yet run on an agent
-// (docs/tech-debt.md TD-4).
+// CI pipeline. Runs on the local Jenkins in infrastructure/ci (scripts/start-ci.sh, scripts/ci-build.sh);
+// first green run 2026-12-21 on Jenkins 2.580.3 with the podman-jdk25 agent (closes tech debt TD-4).
 // The agent needs JDK 25, `unzip` (for the Maven wrapper's checksum-verified zip) and a Docker-API-compatible
 // container runtime for Testcontainers.
 pipeline {

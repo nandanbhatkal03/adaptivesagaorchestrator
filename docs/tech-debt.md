@@ -5,7 +5,7 @@
 | ~~TD-1~~ | ~~ArchUnit rules use `allowEmptyShould(true)`~~ | | **Done in M4**: every layer has classes; the flag is removed |
 | TD-2 | A single RabbitMQ user (`saga`, administrator) shared by all services | Enough for local M3 | Add one least-privilege user per service (write to its exchange, read its queue) by M6 |
 | ~~TD-3~~ | ~~No seed data for products and stock~~ | | **Done in M4**: `demo` profile adds `db/demo/R__demo_stock.sql` (inventory) |
-| TD-4 | `Jenkinsfile` passed the declarative linter (Jenkins 2.580.3, 2026-12-18) but has never been run as a pipeline | No Jenkins agent with JDK 25 + container runtime in this environment | Run it on such an agent when one is available |
+| ~~TD-4~~ | ~~`Jenkinsfile` never run as a pipeline~~ | | **Done 2026-12-21**: local Jenkins 2.580.3 controller + `podman-jdk25` agent (`infrastructure/ci`); build #1 of `m5-failure-aware-policy` green, 183 tests including the end-to-end module |
 | TD-5 | JDK warns about a dynamically loaded agent (byte-buddy, via Mockito/Spring test support) | JDK 21+ warns about dynamic agent loading. M4 tests use no Mockito mocks, but the warning still appears | Configure the agent as `-javaagent` in Surefire/Failsafe, or confirm it is harmless, in M5 |
 | ~~TD-6~~ | ~~Structured logging with MDC~~ | | **Done in M4**: MDC (`sagaId`, `correlationId`, `stepName`) in every service's log pattern; JSON logs with the `json` profile |
 | TD-7 | Spring Security not yet on the classpath | M4 exposes only public order/saga endpoints; no admin or internal endpoints exist yet | Add in M6 together with `/api/admin/**` (manual-intervention resolution) |
@@ -15,3 +15,4 @@
 | TD-12 | springdoc (`/v3/api-docs`, Swagger UI) is enabled by default | Useful for local development | Disable outside development (`springdoc.api-docs.enabled=false`) or protect it with Spring Security in M6 |
 | TD-13 | The T02 transient-fault counter (`FailFirstAttempts`, `fault` profile) is in memory | Enough for deterministic M4 tests | Replaced by the configurable fault hooks in M6; a payment-service restart resets it |
 | ~~TD-14~~ | ~~A reply does not say which attempt it answers~~ | | **Done in M5**: envelope schema v2 adds `causationId`; failures answering a superseded attempt are ignored ([ADR-0008](adr/0008-envelope-v2-causation-id.md)) |
+| TD-15 | Licences of the 71 pinned Jenkins plugins not checked one by one | Jenkins core is MIT; the plugins are only CI tooling, not shipped with the prototype | Check each plugin licence on plugins.jenkins.io before the thesis submission (M8) |
