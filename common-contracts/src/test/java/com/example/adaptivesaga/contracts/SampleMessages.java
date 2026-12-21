@@ -9,6 +9,7 @@ import com.example.adaptivesaga.contracts.command.ReleaseInventoryCommand;
 import com.example.adaptivesaga.contracts.command.ReserveInventoryCommand;
 import com.example.adaptivesaga.contracts.dto.Money;
 import com.example.adaptivesaga.contracts.dto.OrderLine;
+import com.example.adaptivesaga.contracts.enums.MessageKind;
 import com.example.adaptivesaga.contracts.enums.MessageType;
 import com.example.adaptivesaga.contracts.enums.StepAction;
 import com.example.adaptivesaga.contracts.enums.StepName;
@@ -36,6 +37,7 @@ public final class SampleMessages {
     public static final UUID CORRELATION_ID = UUID.fromString("33333333-3333-4333-8333-333333333333");
     public static final UUID MESSAGE_ID = UUID.fromString("44444444-4444-4444-8444-444444444444");
     public static final UUID ORDER_ID = UUID.fromString("55555555-5555-4555-8555-555555555555");
+    public static final UUID CAUSATION_ID = UUID.fromString("77777777-7777-4777-8777-777777777777");
     public static final UUID OTHER_ID = UUID.fromString("66666666-6666-4666-8666-666666666666");
     public static final Instant OCCURRED_AT = Instant.parse("2026-12-17T10:15:30.123Z");
 
@@ -74,6 +76,7 @@ public final class SampleMessages {
                 STEP_ID,
                 StepName.RESERVE_INVENTORY,
                 CORRELATION_ID,
+                type.kind() == MessageKind.EVENT ? CAUSATION_ID : null,
                 IdempotencyKey.of(SAGA_ID, StepName.RESERVE_INVENTORY, StepAction.EXECUTE),
                 type,
                 MessageEnvelope.CURRENT_SCHEMA_VERSION,

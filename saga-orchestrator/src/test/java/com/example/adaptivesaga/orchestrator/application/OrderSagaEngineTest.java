@@ -10,6 +10,7 @@ import com.example.adaptivesaga.contracts.command.CancelOrderCommand;
 import com.example.adaptivesaga.contracts.command.ReleaseInventoryCommand;
 import com.example.adaptivesaga.contracts.dto.Money;
 import com.example.adaptivesaga.contracts.dto.OrderLine;
+import com.example.adaptivesaga.contracts.enums.MessageType;
 import com.example.adaptivesaga.contracts.enums.StepAction;
 import com.example.adaptivesaga.contracts.enums.StepName;
 import com.example.adaptivesaga.contracts.event.InventoryRejected;
@@ -244,6 +245,94 @@ class OrderSagaEngineTest {
                 .containsExactly("COMMAND_PUBLISHED", "IN_PROGRESS", "SUCCEEDED");
     }
 
+    /** TD-14: a reply names the attempt it answers, so a late failure cannot end a newer attempt. */
+    @Nested
+    class SupersededAttempts {
+
+        private UUID firstAttempt;
+
+        @BeforeEach
+        void timeOutTheFirstReservationAndSendTheRetry() {
+            succeed(StepName.CREATE_ORDER, new OrderCreated(orderId()));
+            firstAttempt = saga.step(StepName.RESERVE_INVENTORY).commandMessageId();
+            engine.onCommandPublished(saga, firstAttempt, now);
+            now = now.plus(TIMEOUT);
+            engine.onWakeup(saga, now, 0.0);
+            now = saga.step(StepName.RESERVE_INVENTORY).nextAttemptAt();
+            engine.onWakeup(saga, now, 0.0);
+            drain();
+            assertThat(saga.step(StepName.RESERVE_INVENTORY).attemptCount()).isEqualTo(2);
+        }
+
+        @Test
+        void aLateFailureOfTheFirstAttemptDoesNotCountAgainstTheRetry() {
+            ReplyOutcome outcome = replyTo(
+                    firstAttempt,
+                    StepName.RESERVE_INVENTORY,
+                    StepAction.EXECUTE,
+                    new OperationFailed("DB_BUSY", "late", true));
+
+            assertThat(outcome.applied()).isFalse();
+            assertThat(outcome.reason()).contains("superseded");
+            assertThat(saga.step(StepName.RESERVE_INVENTORY).status()).isEqualTo(StepStatus.COMMAND_PUBLISHED);
+            assertThat(decisions)
+                    .extracting(RecoveryDecisionRecord::failureClass)
+                    .containsExactly("TIMEOUT");
+        }
+
+        @Test
+        void aLateRejectionOfTheFirstAttemptIsAlsoIgnored() {
+            ReplyOutcome outcome = replyTo(
+                    firstAttempt,
+                    StepName.RESERVE_INVENTORY,
+                    StepAction.EXECUTE,
+                    new InventoryRejected(orderId(), "INSUFFICIENT_STOCK"));
+
+            assertThat(outcome.applied()).isFalse();
+            assertThat(decisions).hasSize(1);
+        }
+
+        @Test
+        void aLateSuccessOfTheFirstAttemptIsAppliedBecauseTheOperationCommitted() {
+            ReplyOutcome outcome = replyTo(
+                    firstAttempt,
+                    StepName.RESERVE_INVENTORY,
+                    StepAction.EXECUTE,
+                    new InventoryReserved(orderId(), UUID.randomUUID()));
+
+            assertThat(outcome.applied()).isTrue();
+            assertThat(saga.step(StepName.RESERVE_INVENTORY).status()).isEqualTo(StepStatus.SUCCEEDED);
+            assertThat(sent.getLast().stepName()).isEqualTo(StepName.AUTHORIZE_PAYMENT);
+        }
+
+        @Test
+        void aLateFailureOfAnEarlierCompensationAttemptIsIgnored() {
+            succeed(StepName.RESERVE_INVENTORY, new InventoryReserved(orderId(), UUID.randomUUID()));
+            rejectUntilBudgetIsUsed(StepName.AUTHORIZE_PAYMENT, new PaymentDeclined(orderId(), "LIMIT_EXCEEDED"));
+            UUID firstRelease =
+                    saga.compensation(StepName.RESERVE_INVENTORY).orElseThrow().commandMessageId();
+            engine.onCommandPublished(saga, firstRelease, now);
+            now = now.plus(TIMEOUT);
+            engine.onWakeup(saga, now, 0.0);
+            now = saga.compensation(StepName.RESERVE_INVENTORY).orElseThrow().nextAttemptAt();
+            engine.onWakeup(saga, now, 0.0);
+            drain();
+
+            ReplyOutcome outcome = replyTo(
+                    firstRelease,
+                    StepName.RESERVE_INVENTORY,
+                    StepAction.COMPENSATE,
+                    new OperationFailed("DB_BUSY", "late", true));
+
+            assertThat(outcome.applied()).isFalse();
+            assertThat(saga.compensation(StepName.RESERVE_INVENTORY)
+                            .orElseThrow()
+                            .attemptCount())
+                    .isEqualTo(2);
+            assertThat(saga.status()).isEqualTo(SagaStatus.COMPENSATING);
+        }
+    }
+
     @Nested
     class StaleReplies {
 
@@ -341,14 +430,26 @@ class OrderSagaEngineTest {
         assertThat(reply(step, StepAction.EXECUTE, payload).applied()).isTrue();
     }
 
+    /** A reply to the step's latest command (or its compensation's), as a participant would send it. */
     private ReplyOutcome reply(StepName step, StepAction action, Payload payload) {
+        UUID latest = action == StepAction.EXECUTE
+                ? saga.step(step).commandMessageId()
+                : saga.compensation(step).map(c -> c.commandMessageId()).orElse(UUID.randomUUID());
+        return replyTo(latest, step, action, payload);
+    }
+
+    private ReplyOutcome replyTo(UUID causationId, StepName step, StepAction action, Payload payload) {
         now = now.plusMillis(5);
-        MessageEnvelope envelope = MessageEnvelope.create(
+        MessageEnvelope envelope = new MessageEnvelope(
+                UUID.randomUUID(),
                 saga.id(),
                 UUID.randomUUID(),
                 step,
                 saga.correlationId(),
+                causationId == null ? UUID.randomUUID() : causationId,
                 IdempotencyKey.of(saga.id(), step, action),
+                MessageType.forPayload(payload),
+                MessageEnvelope.CURRENT_SCHEMA_VERSION,
                 now,
                 payload);
         ReplyOutcome outcome = engine.onReply(saga, envelope, now, 0.0);

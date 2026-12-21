@@ -157,6 +157,7 @@ public class SagaService {
                     command.stepId(),
                     command.stepName(),
                     saga.correlationId(),
+                    null, // commands have no causation in schema v2 (ADR-0008)
                     command.idempotencyKey(),
                     MessageType.forPayload(command.command()),
                     MessageEnvelope.CURRENT_SCHEMA_VERSION,

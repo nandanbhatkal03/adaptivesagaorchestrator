@@ -51,8 +51,9 @@ class PaymentCommandHandlingIT extends ParticipantIntegrationTest {
         assertThat(awaitReplyTo(authorize).payload())
                 .isInstanceOfSatisfying(
                         PaymentDeclined.class, d -> assertThat(d.reasonCode()).isEqualTo("LIMIT_EXCEEDED"));
-        send(retryOf(authorize));
-        assertThat(awaitReplyTo(authorize).type()).isEqualTo(MessageType.PAYMENT_DECLINED);
+        MessageEnvelope retry = retryOf(authorize);
+        send(retry);
+        assertThat(awaitReplyTo(retry).type()).isEqualTo(MessageType.PAYMENT_DECLINED);
 
         assertThat(status(orderId)).isEqualTo("DECLINED");
         assertThat(jdbc.queryForObject("select count(*) from payment where order_id = ?", Integer.class, orderId))

@@ -1,0 +1,45 @@
+# Local Jenkins CI (TD-4): one controller and one agent that runs the repository Jenkinsfile.
+#   scripts/start-ci.sh   build images, start, wait until the agent is online
+#   scripts/ci-build.sh   run the pipeline for a committed local branch and wait for the result
+#   scripts/stop-ci.sh    stop (add --purge to delete Jenkins data and the Maven cache)
+# The UI is bound to 127.0.0.1 only. Secrets come from infrastructure/ci/.env (git-ignored).
+name: adaptivesaga-ci
+
+services:
+  jenkins:
+    build: ./controller
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set JENKINS_ADMIN_PASSWORD in infrastructure/ci/.env}
+      JENKINS_PORT: ${JENKINS_PORT:-8090}
+    ports:
+      - "127.0.0.1:${JENKINS_PORT:-8090}:8080"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - ../..:/repo:ro # option (b): the job clones this local repository; only committed work is built
+    restart: unless-stopped
+
+  agent:
+    build: ./agent
+    depends_on:
+      - jenkins
+    # Root only to use the Podman machine's API socket (root-owned, 0660). Local CI only: anyone who can
+    # run a job here can control the Podman machine.
+    user: root
+    environment:
+      JENKINS_URL: http://jenkins:8080/
+      JENKINS_AGENT_NAME: podman-jdk25
+      JENKINS_AGENT_WORKDIR: /home/jenkins/agent
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set JENKINS_ADMIN_PASSWORD in infrastructure/ci/.env}
+      # Testcontainers inside a container, talking to the rootful Podman machine:
+      DOCKER_HOST: unix:///var/run/docker.sock
+      TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: /run/podman/podman.sock # path as seen by the Podman machine (Ryuk)
+      TESTCONTAINERS_HOST_OVERRIDE: host.containers.internal # test containers publish their ports on the machine
+    volumes:
+      - /run/podman/podman.sock:/var/run/docker.sock
+      - ../..:/repo:ro
+      - maven-cache:/root/.m2
+    restart: unless-stopped
+
+volumes:
+  jenkins-home:
+  maven-cache:

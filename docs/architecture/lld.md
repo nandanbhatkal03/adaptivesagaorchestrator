@@ -2,7 +2,7 @@
 
 ## Message contract (`common-contracts`, built in M3)
 
-- `MessageEnvelope` fields: `messageId`, `sagaId`, `stepId`, `stepName`, `correlationId`, `idempotencyKey`, `type`, `schemaVersion`, `occurredAt`, `payload`.
+- `MessageEnvelope` fields (schema v2): `messageId`, `sagaId`, `stepId`, `stepName`, `correlationId`, `causationId`, `idempotencyKey`, `type`, `schemaVersion`, `occurredAt`, `payload`. `causationId` is the `messageId` of the command a reply answers; it is required for events and `null` for commands ([ADR-0008](../adr/0008-envelope-v2-causation-id.md)).
 - `IdempotencyKey.of(sagaId, stepName, action)` gives `"<sagaId>:<STEP>:<EXECUTE|COMPENSATE>"`. It is deterministic, so every retry reuses the same key.
 - `EnvelopeCodec` owns the JSON format and is strict:
   - Unknown `schemaVersion` → `UnsupportedSchemaVersionException`.

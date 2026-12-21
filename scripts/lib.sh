@@ -104,3 +104,25 @@ stop_services() {
     for pid in "${SERVICE_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
     wait 2>/dev/null || true
 }
+
+# ---- Local Jenkins CI (infrastructure/ci, TD-4) ----
+
+CI_COMPOSE_FILE="infrastructure/ci/podman-compose.ci.yml"
+CI_ENV_FILE="infrastructure/ci/.env"
+
+ci_compose() {
+    if [[ ! -f "$CI_ENV_FILE" ]]; then
+        echo "Missing $CI_ENV_FILE. Copy infrastructure/ci/.env.example to it and set every value." >&2
+        exit 1
+    fi
+    podman compose --env-file "$CI_ENV_FILE" -f "$CI_COMPOSE_FILE" "$@"
+}
+
+# Calls the Jenkins API as admin. The password is read from the env file and never printed.
+ci_curl() {
+    local password port
+    password="$(sed -n 's/^JENKINS_ADMIN_PASSWORD=//p' "$CI_ENV_FILE")"
+    port="$(sed -n 's/^JENKINS_PORT=//p' "$CI_ENV_FILE")"
+    # Credentials go through stdin (--config -), so the password never appears in the process list.
+    printf 'user = "admin:%s"\n' "$password" | curl -fsSg --config - "http://127.0.0.1:${port:-8090}$1" "${@:2}"
+}

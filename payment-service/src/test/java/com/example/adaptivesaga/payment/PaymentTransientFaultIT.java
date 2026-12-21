@@ -25,16 +25,18 @@ class PaymentTransientFaultIT extends ParticipantIntegrationTest {
                 PaymentCommandHandlingIT.authorize(orderId, "fault-transient-7", "25.00"));
 
         for (int attempt = 1; attempt <= 2; attempt++) {
-            send(attempt == 1 ? authorize : retryOf(authorize));
-            assertThat(awaitReplyTo(authorize).payload())
+            MessageEnvelope sent = attempt == 1 ? authorize : retryOf(authorize);
+            send(sent);
+            assertThat(awaitReplyTo(sent).payload())
                     .isInstanceOfSatisfying(
                             OperationFailed.class,
                             f -> assertThat(f.retryable()).isTrue());
             assertThat(jdbc.queryForObject("select count(*) from payment where order_id = ?", Integer.class, orderId))
                     .isZero();
         }
-        send(retryOf(authorize));
+        MessageEnvelope last = retryOf(authorize);
+        send(last);
 
-        assertThat(awaitReplyTo(authorize).type()).isEqualTo(MessageType.PAYMENT_AUTHORIZED);
+        assertThat(awaitReplyTo(last).type()).isEqualTo(MessageType.PAYMENT_AUTHORIZED);
     }
 }

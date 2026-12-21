@@ -98,9 +98,10 @@ class ContractModelTest {
                         UUID.randomUUID(),
                         StepName.CREATE_ORDER,
                         UUID.randomUUID(),
+                        UUID.randomUUID(),
                         new IdempotencyKey("k"),
                         MessageType.ORDER_CANCELLED,
-                        1,
+                        MessageEnvelope.CURRENT_SCHEMA_VERSION,
                         SampleMessages.OCCURRED_AT,
                         new OrderCreated(UUID.randomUUID())))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -115,10 +116,25 @@ class ContractModelTest {
                 SampleMessages.CORRELATION_ID,
                 IdempotencyKey.of(SampleMessages.SAGA_ID, StepName.CREATE_ORDER, StepAction.EXECUTE),
                 SampleMessages.OCCURRED_AT,
-                new OrderCreated(SampleMessages.ORDER_ID));
+                SampleMessages.payloadFor(MessageType.CREATE_ORDER));
 
-        assertThat(envelope.type()).isEqualTo(MessageType.ORDER_CREATED);
+        assertThat(envelope.type()).isEqualTo(MessageType.CREATE_ORDER);
         assertThat(envelope.schemaVersion()).isEqualTo(MessageEnvelope.CURRENT_SCHEMA_VERSION);
+        assertThat(envelope.causationId()).isNull();
+    }
+
+    @Test
+    void anEventMustNameTheMessageItAnswers() {
+        assertThatThrownBy(() -> MessageEnvelope.create(
+                        SampleMessages.SAGA_ID,
+                        SampleMessages.STEP_ID,
+                        StepName.CREATE_ORDER,
+                        SampleMessages.CORRELATION_ID,
+                        IdempotencyKey.of(SampleMessages.SAGA_ID, StepName.CREATE_ORDER, StepAction.EXECUTE),
+                        SampleMessages.OCCURRED_AT,
+                        new OrderCreated(SampleMessages.ORDER_ID)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("causationId");
     }
 
     @Test
@@ -136,6 +152,7 @@ class ContractModelTest {
                 command.replyWith(SampleMessages.OCCURRED_AT.plusSeconds(1), new OrderCreated(SampleMessages.ORDER_ID));
 
         assertThat(reply.messageId()).isNotEqualTo(command.messageId());
+        assertThat(reply.causationId()).isEqualTo(command.messageId());
         assertThat(reply.type()).isEqualTo(MessageType.ORDER_CREATED);
         assertThat(reply)
                 .extracting(

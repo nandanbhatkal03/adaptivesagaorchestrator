@@ -46,10 +46,11 @@ class EnvelopeCodecTest {
 
     @Test
     void decodesTheDocumentedWireFormat() throws IOException {
-        MessageEnvelope decoded = codec.decode(resource("golden/create-order-v1.json"));
+        MessageEnvelope decoded = codec.decode(resource("golden/create-order-v2.json"));
 
         assertThat(decoded.type()).isEqualTo(MessageType.CREATE_ORDER);
-        assertThat(decoded.schemaVersion()).isEqualTo(1);
+        assertThat(decoded.schemaVersion()).isEqualTo(2);
+        assertThat(decoded.causationId()).isNull();
         assertThat(decoded.idempotencyKey().value())
                 .isEqualTo("11111111-1111-4111-8111-111111111111:CREATE_ORDER:EXECUTE");
         assertThat(decoded.payload())
@@ -60,10 +61,28 @@ class EnvelopeCodecTest {
                         new Money(new BigDecimal("19.98"), "EUR")));
     }
 
+    @Test
+    void rejectsTheV1WireFormatAsUnsupported() throws IOException {
+        assertThatThrownBy(() -> codec.decode(resource("golden/create-order-v1.json")))
+                .isInstanceOf(UnsupportedSchemaVersionException.class);
+    }
+
+    @Test
+    void anEventCarriesItsCausationAndACommandAnExplicitNull() {
+        MessageEnvelope event = SampleMessages.envelopeFor(MessageType.ORDER_CREATED);
+        MessageEnvelope command = SampleMessages.envelopeFor(MessageType.CREATE_ORDER);
+
+        assertThat(new String(codec.encode(command), StandardCharsets.UTF_8)).contains("\"causationId\":null");
+        assertThat(codec.decode(codec.encode(event)).causationId()).isEqualTo(SampleMessages.CAUSATION_ID);
+        String withoutCausation = new String(codec.encode(event), StandardCharsets.UTF_8)
+                .replace("\"causationId\":\"" + SampleMessages.CAUSATION_ID + "\"", "\"causationId\":null");
+        assertThatThrownBy(() -> codec.decode(bytes(withoutCausation))).isInstanceOf(MalformedMessageException.class);
+    }
+
     @ParameterizedTest
-    @ValueSource(ints = {0, 2, 99})
+    @ValueSource(ints = {0, 1, 3, 99})
     void rejectsUnknownSchemaVersionWithATypedException(int version) {
-        String json = sampleJson().replace("\"schemaVersion\":1", "\"schemaVersion\":" + version);
+        String json = sampleJson().replace("\"schemaVersion\":2", "\"schemaVersion\":" + version);
 
         assertThatThrownBy(() -> codec.decode(bytes(json)))
                 .isInstanceOf(UnsupportedSchemaVersionException.class)
@@ -73,7 +92,7 @@ class EnvelopeCodecTest {
 
     @Test
     void reportsANewerSchemaVersionEvenIfItsShapeDiffers() {
-        String json = "{\"schemaVersion\":2,\"somethingNew\":true}";
+        String json = "{\"schemaVersion\":3,\"somethingNew\":true}";
 
         assertThatThrownBy(() -> codec.decode(bytes(json))).isInstanceOf(UnsupportedSchemaVersionException.class);
     }
