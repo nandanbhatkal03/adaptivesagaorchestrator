@@ -30,6 +30,7 @@ public final class EnvelopeCodec {
     private static final String STEP_ID = "stepId";
     private static final String STEP_NAME = "stepName";
     private static final String CORRELATION_ID = "correlationId";
+    private static final String CAUSATION_ID = "causationId";
     private static final String IDEMPOTENCY_KEY = "idempotencyKey";
     private static final String TYPE = "type";
     private static final String SCHEMA_VERSION = "schemaVersion";
@@ -42,6 +43,7 @@ public final class EnvelopeCodec {
             STEP_ID,
             STEP_NAME,
             CORRELATION_ID,
+            CAUSATION_ID,
             IDEMPOTENCY_KEY,
             TYPE,
             SCHEMA_VERSION,
@@ -63,6 +65,11 @@ public final class EnvelopeCodec {
         node.put(STEP_ID, envelope.stepId().toString());
         node.put(STEP_NAME, envelope.stepName().name());
         node.put(CORRELATION_ID, envelope.correlationId().toString());
+        if (envelope.causationId() == null) {
+            node.putNull(CAUSATION_ID);
+        } else {
+            node.put(CAUSATION_ID, envelope.causationId().toString());
+        }
         node.put(IDEMPOTENCY_KEY, envelope.idempotencyKey().value());
         node.put(TYPE, envelope.type().name());
         node.put(SCHEMA_VERSION, envelope.schemaVersion());
@@ -113,6 +120,7 @@ public final class EnvelopeCodec {
                     UUID.fromString(text(root, STEP_ID)),
                     StepName.valueOf(text(root, STEP_NAME)),
                     UUID.fromString(text(root, CORRELATION_ID)),
+                    nullableUuid(root, CAUSATION_ID),
                     new IdempotencyKey(text(root, IDEMPOTENCY_KEY)),
                     type,
                     version.intValue(),
@@ -121,6 +129,15 @@ public final class EnvelopeCodec {
         } catch (JacksonException | IllegalArgumentException | NullPointerException | DateTimeParseException e) {
             throw new MalformedMessageException("invalid message: " + e.getMessage(), e);
         }
+    }
+
+    /** The field must be present; JSON {@code null} is allowed and means "none". */
+    private static UUID nullableUuid(JsonNode root, String field) {
+        JsonNode node = root.get(field);
+        if (node == null) {
+            throw new MalformedMessageException(field + " is missing");
+        }
+        return node.isNull() ? null : UUID.fromString(text(root, field));
     }
 
     private static String text(JsonNode root, String field) {

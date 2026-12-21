@@ -61,8 +61,9 @@ class InventoryCommandHandlingIT extends ParticipantIntegrationTest {
                         InventoryRejected.class, r -> assertThat(r.reasonCode()).isEqualTo("INSUFFICIENT_STOCK"));
         assertThat(level(plenty)).containsExactly(10, 0);
         assertThat(level(scarce)).containsExactly(1, 0);
-        send(retryOf(reserve));
-        assertThat(awaitReplyTo(reserve).type()).isEqualTo(MessageType.INVENTORY_REJECTED);
+        MessageEnvelope retry = retryOf(reserve);
+        send(retry);
+        assertThat(awaitReplyTo(retry).type()).isEqualTo(MessageType.INVENTORY_REJECTED);
     }
 
     @Test

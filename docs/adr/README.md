@@ -11,5 +11,6 @@ Short records of decisions that shape the code. Each ADR states the context, the
 | [0005](0005-outbox-inbox-implementation.md) | Outbox, inbox and idempotency implementation | Accepted |
 | [0006](0006-version-pinning.md) | Version pinning and toolchain | Accepted |
 | [0007](0007-m4-orchestrator-design.md) | Orchestrator and participant design for M4 (B0 baseline) | Accepted |
+| [0008](0008-envelope-v2-causation-id.md) | Envelope schema v2 adds `causationId` | Accepted |
 
 Template: context → decision → consequences → sources.

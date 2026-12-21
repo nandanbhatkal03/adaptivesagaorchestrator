@@ -148,8 +148,11 @@ public abstract class ParticipantIntegrationTest {
         throw new AssertionError("no matching reply within 15 s; other replies seen: " + skipped);
     }
 
+    /** The reply that names exactly this command (attempt) as its cause (ADR-0008). */
     protected MessageEnvelope awaitReplyTo(MessageEnvelope command) {
-        return awaitReply(r -> r.idempotencyKey().equals(command.idempotencyKey()));
+        MessageEnvelope reply = awaitReply(r -> r.idempotencyKey().equals(command.idempotencyKey()));
+        assertThat(reply.causationId()).as("causationId of the reply").isEqualTo(command.messageId());
+        return reply;
     }
 
     /** Asserts that no further reply for this key arrives within {@code wait}. */

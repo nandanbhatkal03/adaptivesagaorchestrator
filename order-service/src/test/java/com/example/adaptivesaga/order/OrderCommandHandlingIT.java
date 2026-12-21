@@ -70,8 +70,9 @@ class OrderCommandHandlingIT extends ParticipantIntegrationTest {
         send(create); // broker redelivery: same message ID
         assertNoReplyTo(create, Duration.ofSeconds(2));
 
-        send(retryOf(create)); // orchestrator retry: same key, new message ID
-        MessageEnvelope replayed = awaitReplyTo(create);
+        MessageEnvelope retry = retryOf(create); // orchestrator retry: same key, new message ID
+        send(retry);
+        MessageEnvelope replayed = awaitReplyTo(retry);
 
         assertThat(replayed.type()).isEqualTo(MessageType.ORDER_CREATED);
         assertThat(replayed.messageId()).isNotEqualTo(first.messageId());

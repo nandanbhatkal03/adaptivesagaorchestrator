@@ -4,6 +4,7 @@ import com.example.adaptivesaga.contracts.IdempotencyKey;
 import com.example.adaptivesaga.contracts.MessageEnvelope;
 import com.example.adaptivesaga.contracts.enums.MessageType;
 import com.example.adaptivesaga.contracts.enums.StepAction;
+import com.example.adaptivesaga.contracts.enums.StepName;
 import com.example.adaptivesaga.contracts.event.InventoryRejected;
 import com.example.adaptivesaga.contracts.event.OperationFailed;
 import com.example.adaptivesaga.contracts.event.OrderRejected;
@@ -176,6 +177,9 @@ public final class OrderSagaEngine {
         } else {
             return ReplyOutcome.stale("reply " + reply.type() + " does not belong to step " + step.name());
         }
+        if (failure.isPresent() && !reply.causationId().equals(step.commandMessageId())) {
+            return supersededFailure(step.name(), reply);
+        }
         if (step.status() == StepStatus.COMMAND_PUBLISHED) {
             machine.moveStep(saga, step, StepStatus.IN_PROGRESS, "reply arrived before the publish confirm", now);
             step.recordInProgress(now);
@@ -269,6 +273,9 @@ public final class OrderSagaEngine {
                 machine.moveSaga(saga, SagaStatus.FAILED_COMPENSATED, "every required compensation COMPENSATED", now);
             }
         } else if (reply.type() == MessageType.OPERATION_FAILED) {
+            if (!reply.causationId().equals(comp.commandMessageId())) {
+                return supersededFailure(step.name(), reply);
+            }
             onCompensationFailure(saga, step, comp, toFailure(reply), now, jitter);
         } else {
             return ReplyOutcome.stale("reply " + reply.type() + " does not compensate " + step.name());
@@ -301,6 +308,15 @@ public final class OrderSagaEngine {
             case VERIFY_OUTCOME, IGNORE_DUPLICATE ->
                 throw new IllegalStateException(decision.action() + " is not supported before M6");
         }
+    }
+
+    /**
+     * A failure answers an earlier attempt than the outstanding one (ADR-0008). It says nothing about the
+     * newer attempt, so it must not use up that attempt's budget. A success, in contrast, is applied whichever
+     * attempt it answers: every attempt shares one idempotency key, so the operation committed exactly once.
+     */
+    private static ReplyOutcome supersededFailure(StepName step, MessageEnvelope reply) {
+        return ReplyOutcome.stale(reply.type() + " for " + step + " answers superseded attempt " + reply.causationId());
     }
 
     private void escalate(SagaInstance saga, StepExecution step, String reason, Instant now) {
